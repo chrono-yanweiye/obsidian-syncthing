@@ -1,7 +1,7 @@
 {
   "id": "embedded-syncthing",
   "name": "Embedded Syncthing",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.8.7",
   "description": "Peer-to-peer vault sync powered by an embedded Syncthing. Add your other devices and your vault syncs - no paths, no separate setup.",
   "author": "chrono-yanweiye",

@@ -120,6 +120,8 @@ describe.runIf(() => true)("embedded syncthing end-to-end", () => {
     a = await startNode("alpha", "TestVault");
     b = await startNode("beta", "TestVault");
     expect(a.ctl.myId).not.toBe(b.ctl.myId);
+    // The header-based ID lookup must agree with /rest/system/status.
+    expect(await a.client.myId()).toBe((await a.client.systemStatus()).myID);
     expect(a.ctl.folderId).toBe("obsidian-testvault");
     const folder = await a.client.folder("obsidian-testvault");
     expect(folder?.path).toBe(a.vault);

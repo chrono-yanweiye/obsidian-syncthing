@@ -278,6 +278,31 @@ export class SyncthingClient {
     }
   }
 
+  /**
+   * This device's ID. Read from the `X-Syncthing-Id` header Syncthing sets on
+   * every API response, because `/rest/system/status` can stall for minutes
+   * on some installations (observed on Syncthing v2.1.7 for macOS) while
+   * other endpoints answer instantly.
+   * @returns Canonical device ID.
+   */
+  async myId(): Promise<string> {
+    const url = new URL("/rest/system/ping", this.base);
+    const mod = url.protocol === "https:" ? https : http;
+    const header = await new Promise<string>((resolve) => {
+      const req = mod.request(url, { method: "GET", headers: { "X-API-Key": this.opts.apiKey }, rejectUnauthorized: false }, (res) => {
+        res.resume();
+        const v = res.headers["x-syncthing-id"];
+        resolve(res.statusCode === 200 && typeof v === "string" ? v : "");
+      });
+      req.setTimeout(5000, () => req.destroy(new Error("timed out")));
+      req.on("error", () => resolve(""));
+      req.end();
+    });
+    if (header) return header;
+    const status = await this.request<SystemStatus>("GET", "/rest/system/status", { timeoutMs: 30_000 });
+    return status.myID;
+  }
+
   /** @returns System status including this device's ID. */
   systemStatus(): Promise<SystemStatus> {
     return this.request("GET", "/rest/system/status");

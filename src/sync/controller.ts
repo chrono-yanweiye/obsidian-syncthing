@@ -163,8 +163,7 @@ export class SyncController {
    * @returns Whether the vault folder was newly created.
    */
   async init(): Promise<{ created: boolean }> {
-    const status = await this.client.systemStatus();
-    this.myId = status.myID;
+    this.myId = await this.client.myId();
     const s = this.opts.getSettings();
 
     if (this.opts.mode === "embedded") {
@@ -184,7 +183,7 @@ export class SyncController {
    * @throws When the vault folder is not configured yet.
    */
   async attach(): Promise<void> {
-    this.myId = (await this.client.systemStatus()).myID;
+    this.myId = await this.client.myId();
     const s = this.opts.getSettings();
     const wanted = s.folderId.trim() || deriveFolderId(this.opts.vaultName);
     if (await this.client.folder(wanted)) {
