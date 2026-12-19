@@ -1,0 +1,35 @@
+{
+  "name": "obsidian-syncthing",
+  "version": "0.1.0",
+  "description": "Embed Syncthing into Obsidian for an Obsidian Sync-like, peer-to-peer vault sync experience.",
+  "main": "main.js",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test/unit",
+    "test:integration": "vitest run test/integration",
+    "test:all": "vitest run",
+    "install-plugin": "node scripts/install-plugin.mjs"
+  },
+  "keywords": [
+    "obsidian",
+    "syncthing",
+    "sync"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "obsidian": "1.16.0",
+    "tslib": "^2.9.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chrono-yanweiye/obsidian-syncthing.git"
+  }
+}

@@ -1,0 +1,136 @@
+/* Embedded Syncthing */
+
+.est-hidden {
+  display: none !important;
+}
+
+.est-statusbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.est-statusbar-icon {
+  display: inline-flex;
+}
+
+.est-statusbar-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.est-statusbar[data-phase="syncing"] .est-statusbar-icon svg,
+.est-statusbar[data-phase="starting"] .est-statusbar-icon svg {
+  animation: est-spin 1.6s linear infinite;
+}
+
+.est-statusbar[data-phase="error"] {
+  color: var(--text-error);
+}
+
+.est-statusbar[data-phase="synced"] .est-statusbar-icon {
+  color: var(--color-green);
+}
+
+@keyframes est-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.est-status-modal .est-phase {
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  margin-bottom: var(--size-4-2);
+}
+
+.est-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+  margin-bottom: var(--size-4-3);
+}
+
+.est-progress-fill {
+  height: 100%;
+  background: var(--interactive-accent);
+  transition: width 0.3s ease;
+}
+
+.est-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+  margin: var(--size-4-1) 0;
+  white-space: pre-wrap;
+}
+
+.est-me {
+  display: flex;
+  gap: var(--size-4-4);
+  align-items: center;
+}
+
+.est-qr {
+  width: 128px;
+  height: 128px;
+  image-rendering: pixelated;
+  background: white;
+  padding: 4px;
+  border-radius: var(--radius-s);
+  flex-shrink: 0;
+}
+
+.est-device-id {
+  display: block;
+  word-break: break-all;
+  user-select: all;
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--size-4-2);
+}
+
+.est-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.est-peer {
+  display: flex;
+  gap: var(--size-4-3);
+  align-items: center;
+  padding: var(--size-4-2) 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.est-peer-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.est-peer-name {
+  font-weight: var(--font-medium);
+}
+
+.est-empty {
+  color: var(--text-muted);
+  padding: var(--size-4-2) 0;
+}
+
+.est-id-input {
+  width: 100%;
+  font-family: var(--font-monospace);
+}
+
+.est-settings .est-peer-setting .setting-item-description {
+  white-space: pre-line;
+  word-break: break-all;
+}
+
+.est-log {
+  max-height: 300px;
+  overflow: auto;
+  font-size: var(--font-ui-smaller);
+  user-select: text;
+  white-space: pre-wrap;
+}
