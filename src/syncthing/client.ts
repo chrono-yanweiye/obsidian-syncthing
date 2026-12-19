@@ -428,6 +428,20 @@ export class SyncthingClient {
     return this.request("GET", "/rest/db/completion", { query: { folder, device } });
   }
 
+  /**
+   * Files a remote device still needs from the global state (first page).
+   * @param folder Folder ID.
+   * @param device Remote device ID.
+   * @param perpage Page size.
+   * @returns Needed file names.
+   */
+  async remoteNeed(folder: string, device: string, perpage = 500): Promise<string[]> {
+    const r = await this.request<{ files: Array<{ name: string }> | null }>("GET", "/rest/db/remoteneed", {
+      query: { folder, device, page: 1, perpage },
+    });
+    return (r?.files ?? []).map((f) => f.name);
+  }
+
   /** Request an immediate rescan, optionally limited to a sub path. */
   scan(folder: string, sub?: string): Promise<void> {
     return this.request("POST", "/rest/db/scan", { query: { folder, sub } });

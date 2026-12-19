@@ -81,3 +81,57 @@ export function mergeIgnoreLines(existing: string[], managed: string[]): string[
 export function sameLines(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((l, i) => l === b[i]);
 }
+
+/**
+ * Compile one `.stignore` line into a matcher (subset of Syncthing syntax:
+ * `(?d)`/`(?i)` prefixes, `!` negation, rooted `/` patterns, `*`, `**`, `?`).
+ * @param line Ignore line.
+ * @returns Matcher, or null for comments/includes/blank lines.
+ */
+export function compileIgnoreLine(line: string): { negate: boolean; re: RegExp } | null {
+  let p = line.trim();
+  if (!p || p.startsWith("//") || p.startsWith("#")) return null;
+  let negate = false;
+  if (p.startsWith("!")) {
+    negate = true;
+    p = p.slice(1);
+  }
+  let flags = "";
+  for (;;) {
+    const m = p.match(/^\(\?([di])\)/);
+    if (!m) break;
+    if (m[1] === "i") flags = "i";
+    p = p.slice(m[0].length);
+  }
+  const rooted = p.startsWith("/");
+  if (rooted) p = p.slice(1);
+  p = p.replace(/\/+$/, "");
+  let body = "";
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i];
+    if (c === "*" && p[i + 1] === "*") {
+      body += ".*";
+      i++;
+    } else if (c === "*") body += "[^/]*";
+    else if (c === "?") body += "[^/]";
+    else body += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  // Non-rooted patterns match at any depth; a matching directory covers its contents.
+  return { negate, re: new RegExp(`^${rooted ? "" : "(?:.*/)?"}${body}(?:/.*)?$`, flags) };
+}
+
+/**
+ * Whether a folder-relative path is ignored by a list of `.stignore` lines
+ * (first matching line wins, as in Syncthing).
+ * @param relPath Path relative to the folder root, using `/`.
+ * @param lines Ignore lines.
+ * @returns True when ignored.
+ */
+export function isIgnored(relPath: string, lines: string[]): boolean {
+  const p = relPath.replace(/\\/g, "/").replace(/^\/+/, "");
+  for (const line of lines) {
+    const m = compileIgnoreLine(line);
+    if (m && m.re.test(p)) return !m.negate;
+  }
+  return false;
+}

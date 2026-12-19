@@ -19,7 +19,7 @@ import {
 } from "../syncthing/client";
 import { normalizeDeviceId } from "../util/deviceId";
 import { deriveFolderId } from "./folderId";
-import { buildManagedPatterns, mergeIgnoreLines, sameLines } from "./ignores";
+import { buildManagedPatterns, isIgnored, mergeIgnoreLines, sameLines } from "./ignores";
 import { computeSnapshot, SyncSnapshot } from "./status";
 
 const EVENT_TYPES = [
@@ -128,6 +128,8 @@ export class SyncController {
   private promptedDevices = new Set<string>();
   private promptedFolders = new Set<string>();
   private refreshing: Promise<void> | null = null;
+  /** Cache of "remote only lacks ignored files" verdicts, keyed by device + need counters. */
+  private ignoredOnlyCache = new Map<string, boolean>();
 
   /**
    * @param opts Controller options.
@@ -655,6 +657,7 @@ export class SyncController {
           }
         }),
     );
+    await this.discountIgnoredNeeds(peerIds, completions);
     const pullErrors =
       folderStatus && (folderStatus.pullErrors ?? folderStatus.errors ?? 0) > 0
         ? (await this.client.folderErrors(this.folderId)).slice(0, 10).map((e) => `${e.path}: ${e.error}`)
@@ -681,6 +684,43 @@ export class SyncController {
     if (key !== this.lastSnapshotKey) {
       this.lastSnapshotKey = key;
       this.listeners.status?.(snap);
+    }
+  }
+
+  /**
+   * A peer that ignores files other devices still share (e.g. `.DS_Store`,
+   * `workspace.json` from devices without these ignore rules) never reaches
+   * 100% completion. When everything such a peer "needs" is covered by this
+   * vault's ignore patterns, which plugin peers share, report it as complete.
+   * @param peerIds Peers of the vault folder.
+   * @param completions Completion per connected peer (mutated in place).
+   */
+  private async discountIgnoredNeeds(
+    peerIds: string[],
+    completions: Record<string, Awaited<ReturnType<SyncthingClient["completion"]>> | undefined>,
+  ): Promise<void> {
+    const behind = peerIds.filter((id) => {
+      const c = completions[id];
+      return c && c.completion < 100 && c.needItems > 0 && c.needItems <= 500 && c.needDeletes === 0;
+    });
+    if (!behind.length) return;
+    let lines: string[] | null = null;
+    for (const id of behind) {
+      const c = completions[id]!;
+      const key = `${id}:${c.needItems}:${c.needBytes}`;
+      let onlyIgnored = this.ignoredOnlyCache.get(key);
+      if (onlyIgnored === undefined) {
+        try {
+          lines ??= (await this.client.ignores(this.folderId)).ignore ?? [];
+          const names = await this.client.remoteNeed(this.folderId, id, c.needItems);
+          onlyIgnored = names.length > 0 && names.length >= c.needItems && names.every((n) => isIgnored(n, lines!));
+        } catch {
+          onlyIgnored = false;
+        }
+        if (this.ignoredOnlyCache.size > 200) this.ignoredOnlyCache.clear();
+        this.ignoredOnlyCache.set(key, onlyIgnored);
+      }
+      if (onlyIgnored) completions[id] = { ...c, completion: 100, needBytes: 0, needItems: 0 };
     }
   }
 

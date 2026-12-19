@@ -3,7 +3,7 @@ import { findChecksum, releaseAssetName } from "../../src/syncthing/binary";
 import { appDataDir, instancePaths, vaultKey } from "../../src/syncthing/paths";
 import { buildVersioning } from "../../src/sync/controller";
 import { deriveFolderId, validateFolderId } from "../../src/sync/folderId";
-import { BEGIN_MARKER, buildManagedPatterns, END_MARKER, mergeIgnoreLines } from "../../src/sync/ignores";
+import { BEGIN_MARKER, buildManagedPatterns, END_MARKER, isIgnored, mergeIgnoreLines } from "../../src/sync/ignores";
 import { computeSnapshot, formatBytes, StatusInput } from "../../src/sync/status";
 import { normalizeDeviceId } from "../../src/util/deviceId";
 
@@ -65,6 +65,30 @@ describe("ignore management", () => {
     const second = mergeIgnoreLines(["top", ...first, "bottom"], ["c"]);
     expect(second).toEqual(["top", BEGIN_MARKER, "c", END_MARKER, "// mine", "secret/", "bottom"]);
     expect(mergeIgnoreLines(second, ["c"])).toEqual(second);
+  });
+});
+
+describe("ignore matching", () => {
+  const managed = [BEGIN_MARKER, ...buildManagedPatterns({ configDir: ".obsidian", pluginId: "embedded-syncthing", syncConfigDir: true, extraPatterns: [] }), END_MARKER];
+  it("matches the managed patterns like Syncthing does", () => {
+    expect(isIgnored(".DS_Store", managed)).toBe(true);
+    expect(isIgnored("Projects/Deep/.DS_Store", managed)).toBe(true);
+    expect(isIgnored(".obsidian/workspace.json", managed)).toBe(true);
+    expect(isIgnored("sub/.obsidian/workspace.json", managed)).toBe(false); // rooted pattern
+    expect(isIgnored(".trash/old.md", managed)).toBe(true); // directory covers contents
+    expect(isIgnored(".obsidian/plugins/embedded-syncthing/data.json", managed)).toBe(true);
+    expect(isIgnored(".obsidian/plugins/embedded-syncthing/main.js", managed)).toBe(false);
+    expect(isIgnored("Notes/DS_Store.md", managed)).toBe(false);
+  });
+  it("supports globs, case-insensitivity and negation (first match wins)", () => {
+    const lines = ["!keep.pdf", "*.pdf", "(?i)Private/", "/build/**/*.o", "a?c"];
+    expect(isIgnored("x/doc.pdf", lines)).toBe(true);
+    expect(isIgnored("keep.pdf", lines)).toBe(false);
+    expect(isIgnored("PRIVATE/secret.md", lines)).toBe(true);
+    expect(isIgnored("build/x/y/z.o", lines)).toBe(true);
+    expect(isIgnored("src/build/z.o", lines)).toBe(false);
+    expect(isIgnored("abc", lines)).toBe(true);
+    expect(isIgnored("abbc", lines)).toBe(false);
   });
 });
 

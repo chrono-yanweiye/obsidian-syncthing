@@ -302,6 +302,40 @@ describe("interoperability with the official Syncthing app", () => {
     await plugin.ctl.waitFor((s) => s.phase === "synced", 60_000);
   });
 
+  it("peers that only lack files ignored by design are reported as synced, not 99%", async () => {
+    // Replays the real history seen on a user's vault: an existing device (p1)
+    // synced .DS_Store/workspace.json with an official peer that has no ignore
+    // rules, then installed the plugin (managed ignores), then a new plugin
+    // device (p2) joined that never receives those files.
+    const p1 = await startNode("mesh-1", "Mesh");
+    const off = await startOfficial("mesh-official");
+    await p1.client.setIgnores(p1.ctl.folderId, []); // "before the plugin": no ignores
+    await p1.ctl.addDevice(off.id, "official", { addresses: [off.addr] });
+    const dd = await off.client.defaultDevice();
+    await off.client.putDevice({ ...dd, deviceID: p1.ctl.myId, name: "mesh-1", addresses: [p1.listenAddr] });
+    const target = path.join(off.home, "Mesh");
+    fs.mkdirSync(path.join(target, ".obsidian"), { recursive: true });
+    fs.writeFileSync(path.join(target, ".DS_Store"), "finder");
+    fs.writeFileSync(path.join(target, ".obsidian", "workspace.json"), "{}");
+    fs.writeFileSync(path.join(target, "Real.md"), "real note");
+    const fd = await off.client.defaultFolder();
+    await off.client.putFolder({ ...fd, id: "obsidian-mesh", label: "Mesh", path: target, devices: [...fd.devices, { deviceID: p1.ctl.myId }] });
+    await until(() => fs.existsSync(path.join(p1.vault, ".DS_Store")) && fs.existsSync(path.join(p1.vault, "Real.md")), 60_000, "p1 has everything");
+
+    await p1.ctl.ensureIgnores(); // plugin installed: managed ignores now apply on p1
+    const p2 = await startNode("mesh-2", "Mesh");
+    await p1.ctl.addDevice(p2.ctl.myId, "mesh-2", { addresses: [p2.listenAddr] });
+    await p2.ctl.addDevice(p1.ctl.myId, "mesh-1", { addresses: [p1.listenAddr] });
+    await until(() => fs.existsSync(path.join(p2.vault, "Real.md")), 60_000, "note on p2");
+    expect(fs.existsSync(path.join(p2.vault, ".DS_Store"))).toBe(false);
+
+    // Raw Syncthing keeps saying p2 "needs" the ignored files forever...
+    await until(async () => ((await p1.client.completion("obsidian-mesh", p2.ctl.myId)).needItems ?? 0) > 0, 30_000, "raw remote need");
+    // ...but the plugin reports the vault as synced.
+    const snap = await p1.ctl.waitFor((s) => s.phase === "synced", 60_000);
+    expect(snap.peers.find((p) => p.id === p2.ctl.myId)?.completion).toBe(100);
+  });
+
   it("external mode adopts a folder the official app already syncs for this vault", async () => {
     const off = await startOfficial("existing");
     const vault = path.join(tmpRoot, "existing-vault", "Journal");

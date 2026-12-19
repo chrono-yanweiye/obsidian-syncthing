@@ -1,6 +1,6 @@
 {
   "name": "obsidian-syncthing",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Embed Syncthing into Obsidian for an Obsidian Sync-like, peer-to-peer vault sync experience.",
   "main": "main.js",
   "private": true,
